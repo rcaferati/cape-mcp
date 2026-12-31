@@ -1,0 +1,23 @@
+[build-system]
+requires = []
+build-backend = "build_backend"
+backend-path = ["tools"]
+
+[project]
+name = "cape-principle-mcp"
+version = "0.1.0"
+description = "Read CAPE, inspect its evidence and test finite decisions over MCP."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{name = "Rafael Caferati and CAPE contributors"}]
+license = "MIT AND CC-BY-4.0 AND CC0-1.0"
+license-files = ["LICENSES/*.txt", "NOTICE.md"]
+dependencies = []
+
+[project.urls]
+Source = "https://github.com/rcaferati/cape-mcp"
+Issues = "https://github.com/rcaferati/cape-mcp/issues"
+Research = "https://github.com/rcaferati/cape-principle"
+
+[project.scripts]
+cape-principle-mcp = "cape_principle_mcp:main"
