@@ -1,0 +1,47 @@
+name: Publish verified CAPE MCP 0.1.0 distributions to PyPI
+'on':
+  push:
+    branches: ['publish-pypi-v0.1.0']
+    paths: ['.github/workflows/publish-pypi.yml']
+permissions: {}
+concurrency: pypi-release-v0.1.0
+jobs:
+  publish:
+    if: github.repository == 'rcaferati/cape-mcp' && github.actor == 'rcaferati' && github.ref == 'refs/heads/publish-pypi-v0.1.0'
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    timeout-minutes: 8
+    steps:
+      - name: Publish verified CAPE MCP 0.1.0 distributions to PyPI
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$(mktemp -d)"
+          curl --proto '=https' --fail --silent --show-error --location --retry 2 --max-time 90 'https://files.pythonhosted.org/packages/82/2e/71128f4d8235d7d82560f0c9ab305f26880a2122e4402f464dff7aae14f1/uv-0.14.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl' -o 'uv.whl'
+          echo 'db600d1278ae358b79cad74f956e1e147a9d234303dbf67c2749bb9f0446bb66  uv.whl' | sha256sum --check --strict -
+          unzip -p uv.whl uv-0.14.0.data/scripts/uv > uv
+          chmod 500 uv
+          mkdir dist
+          curl --proto '=https' --fail --silent --show-error --location --retry 2 --max-time 90 'https://github.com/rcaferati/cape-mcp/releases/download/v0.1.0/cape_principle_mcp-0.1.0-py3-none-any.whl' -o 'dist/cape_principle_mcp-0.1.0-py3-none-any.whl'
+          echo '1b2af5a73c0c164eba5fe59ffe1d7ef669cb358a2bf18a3e3ce2fde57b02b243  dist/cape_principle_mcp-0.1.0-py3-none-any.whl' | sha256sum --check --strict -
+          curl --proto '=https' --fail --silent --show-error --location --retry 2 --max-time 90 'https://github.com/rcaferati/cape-mcp/releases/download/v0.1.0/cape_principle_mcp-0.1.0.tar.gz' -o 'dist/cape_principle_mcp-0.1.0.tar.gz'
+          echo '441990ec30293719e1189929b50b7d4759ad0314f6bfb16fac8481e415378159  dist/cape_principle_mcp-0.1.0.tar.gz' | sha256sum --check --strict -
+          python3 -ISB - <<'PYTHON'
+          from pathlib import Path
+          from zipfile import ZipFile
+          from email.parser import BytesParser
+          from email.policy import default
+          import tarfile
+          with ZipFile(next(Path('dist').glob('*.whl'))) as wheel:
+              metadata=wheel.read(next(n for n in wheel.namelist() if n.endswith('.dist-info/METADATA')))
+          with tarfile.open(next(Path('dist').glob('*.tar.gz'))) as src:
+              assert src.extractfile(next(n for n in src if n.name.endswith('/PKG-INFO'))).read()==metadata
+          m=BytesParser(policy=default).parsebytes(metadata)
+          assert m['Name']=='cape-principle-mcp' and m['Version']=='0.1.0'
+          assert m.get_payload().splitlines().count('<!-- mcp-name: io.github.rcaferati/cape-mcp -->')==1
+          assert not m.get('Author-email') and not m.get('Maintainer-email')
+          PYTHON
+          ./uv publish --no-config --no-cache --no-attestations --trusted-publishing always --keyring-provider disabled --publish-url https://upload.pypi.org/legacy/ --check-url https://pypi.org/simple/ dist/*.whl dist/*.tar.gz
